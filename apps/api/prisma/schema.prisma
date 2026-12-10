@@ -1,0 +1,571 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProgramStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum LedgerEntryType {
+  EARN
+  BURN
+  EXPIRE
+  ADJUST
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+enum CampaignRewardType {
+  FIXED
+  MULTIPLIER
+  PERCENTAGE
+}
+
+enum VoucherStatus {
+  ISSUED
+  REDEEMED
+  EXPIRED
+}
+
+enum IdempotencyState {
+  PROCESSING
+  COMPLETED
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  DEAD_LETTER
+}
+
+enum GamificationMechanic {
+  SPIN_WHEEL
+  SCRATCH_CARD
+}
+
+enum GamificationCampaignStatus {
+  DRAFT
+  APPROVED
+  SCHEDULED
+  LIVE
+  PAUSED
+  ENDED
+  CLOSED
+}
+
+enum GamificationOutcomeType {
+  POINTS
+  NO_PRIZE
+}
+
+enum GamificationEntitlementStatus {
+  PENDING
+  COMPLETED
+  EXPIRED
+}
+
+enum GamificationFulfillmentStatus {
+  NOT_REQUIRED
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum CampaignCohortMode {
+  DYNAMIC
+  FIXED
+}
+
+model Program {
+  id                    String        @id @default(uuid())
+  name                  String
+  currencyName          String        @default("Points")
+  defaultExpirationDays Int           @default(365)
+  timezone              String        @default("UTC")
+  status                ProgramStatus @default(ACTIVE)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  members       Member[]
+  tiers         Tier[]
+  campaigns     Campaign[]
+  rewards       Reward[]
+  currencyRates CurrencyRate[]
+  events        EventReceipt[]
+  idempotency   IdempotencyRecord[]
+  audits        AuditRecord[]
+  outbox        OutboxMessage[]
+  inbox         InboxMessage[]
+  segments      ProgramSegment[]
+  gameCampaigns GamificationCampaign[]
+}
+
+model ProgramSegment {
+  id            String   @id @default(uuid())
+  programId     String
+  code          String
+  name          String
+  businessUnits String[]
+  isActive      Boolean  @default(true)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  program   Program                       @relation(fields: [programId], references: [id], onDelete: Restrict)
+  members   MemberSegment[]
+  campaigns GamificationCampaignSegment[]
+
+  @@unique([programId, id])
+  @@unique([programId, code])
+  @@index([programId, isActive])
+}
+
+model MemberSegment {
+  programId  String
+  memberId   String
+  segmentId  String
+  assignedAt DateTime @default(now())
+  assignedBy String?
+
+  member  Member         @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+  segment ProgramSegment @relation(fields: [programId, segmentId], references: [programId, id], onDelete: Restrict)
+
+  @@id([programId, memberId, segmentId])
+  @@index([programId, segmentId, memberId])
+}
+
+model GamificationCampaign {
+  id                     String                     @id @default(uuid())
+  programId              String
+  name                   String
+  objective              String
+  conversionEvent        String
+  businessUnits          String[]
+  mechanic               GamificationMechanic
+  triggerEvent           String
+  conditionsJson         Json
+  qualificationThreshold Int
+  qualificationFrom      DateTime
+  qualificationTo        DateTime
+  timezone               String                     @default("UTC")
+  includePriorEvents     Boolean                    @default(false)
+  playWindowDays         Int
+  priority               Int                        @default(0)
+  exclusiveGroup         String?
+  allowEventReuse        Boolean                    @default(false)
+  repeatable             Boolean                    @default(false)
+  participationLimit     Int                        @default(1)
+  cohortMode             CampaignCohortMode         @default(DYNAMIC)
+  status                 GamificationCampaignStatus @default(DRAFT)
+  version                Int                        @default(1)
+  approvedBy             String?
+  approvedAt             DateTime?
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+
+  program          Program                        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  segments         GamificationCampaignSegment[]
+  audienceSnapshot GamificationCampaignAudience[]
+  prizes           GamificationPrize[]
+  qualifications   GamificationQualification[]
+  entitlements     GamificationEntitlement[]
+
+  @@unique([programId, id])
+  @@index([programId, status, qualificationFrom, qualificationTo])
+  @@index([programId, triggerEvent, status])
+}
+
+model GamificationCampaignSegment {
+  programId  String
+  campaignId String
+  segmentId  String
+
+  campaign GamificationCampaign @relation(fields: [programId, campaignId], references: [programId, id], onDelete: Restrict)
+  segment  ProgramSegment       @relation(fields: [programId, segmentId], references: [programId, id], onDelete: Restrict)
+
+  @@id([programId, campaignId, segmentId])
+  @@index([programId, segmentId, campaignId])
+}
+
+model GamificationCampaignAudience {
+  programId  String
+  campaignId String
+  memberId   String
+  snapshotAt DateTime @default(now())
+
+  campaign GamificationCampaign @relation(fields: [programId, campaignId], references: [programId, id], onDelete: Restrict)
+  member   Member               @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+
+  @@id([programId, campaignId, memberId])
+  @@index([programId, memberId, campaignId])
+}
+
+model GamificationPrize {
+  id                   String                  @id @default(uuid())
+  programId            String
+  campaignId           String
+  label                String
+  outcomeType          GamificationOutcomeType
+  pointsAmount         Int?
+  weightBasisPoints    Int
+  redemptionWindowDays Int?
+  sortOrder            Int                     @default(0)
+  createdAt            DateTime                @default(now())
+
+  campaign     GamificationCampaign      @relation(fields: [programId, campaignId], references: [programId, id], onDelete: Restrict)
+  entitlements GamificationEntitlement[]
+
+  @@unique([programId, id])
+  @@index([programId, campaignId, sortOrder])
+}
+
+model GamificationQualification {
+  id          String   @id @default(uuid())
+  programId   String
+  campaignId  String
+  memberId    String
+  eventId     String
+  occurredAt  DateTime
+  ruleVersion Int
+  createdAt   DateTime @default(now())
+
+  campaign GamificationCampaign @relation(fields: [programId, campaignId], references: [programId, id], onDelete: Restrict)
+  member   Member               @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+  event    EventReceipt         @relation(fields: [programId, eventId], references: [programId, id], onDelete: Restrict)
+
+  @@unique([programId, campaignId, eventId])
+  @@unique([programId, id])
+  @@index([programId, campaignId, memberId, occurredAt])
+}
+
+model GamificationEntitlement {
+  id                  String                        @id @default(uuid())
+  programId           String
+  campaignId          String
+  memberId            String
+  qualifyingEventId   String
+  cycle               Int
+  campaignVersion     Int
+  status              GamificationEntitlementStatus @default(PENDING)
+  fulfillmentStatus   GamificationFulfillmentStatus @default(NOT_REQUIRED)
+  qualifiedAt         DateTime
+  playExpiresAt       DateTime
+  playedAt            DateTime?
+  prizeId             String?
+  drawBucket          Int?
+  outcomeSnapshot     Json?
+  redemptionExpiresAt DateTime?
+  createdAt           DateTime                      @default(now())
+
+  campaign        GamificationCampaign @relation(fields: [programId, campaignId], references: [programId, id], onDelete: Restrict)
+  member          Member               @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+  qualifyingEvent EventReceipt         @relation(fields: [programId, qualifyingEventId], references: [programId, id], onDelete: Restrict)
+  prize           GamificationPrize?   @relation(fields: [programId, prizeId], references: [programId, id], onDelete: Restrict)
+  ledgerEntries   LedgerEntry[]
+
+  @@unique([programId, id])
+  @@unique([programId, campaignId, memberId, cycle])
+  @@index([programId, memberId, status, playExpiresAt])
+}
+
+model CurrencyRate {
+  id            String    @id @default(uuid())
+  programId     String
+  currency      String    @db.VarChar(3)
+  pointsPerUnit Decimal   @db.Decimal(14, 6)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  createdAt     DateTime  @default(now())
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@unique([programId, currency, effectiveFrom])
+  @@index([programId, currency, effectiveFrom, effectiveTo])
+}
+
+model Tier {
+  id                   String   @id @default(uuid())
+  programId            String
+  name                 String
+  minPointsThreshold   Int      @default(0)
+  evaluationWindowDays Int      @default(365)
+  earnMultiplier       Decimal  @default(1.00) @db.Decimal(8, 4)
+  benefitsJson         Json?
+  version              Int      @default(1)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  program Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  members Member[]
+
+  @@unique([programId, id])
+  @@unique([programId, name])
+  @@index([programId, minPointsThreshold])
+}
+
+model Member {
+  id              String       @id @default(uuid())
+  programId       String
+  externalId      String?
+  email           String?
+  phone           String?
+  loyaltyCardCode String       @unique
+  authSubject     String?      @unique
+  tierId          String?
+  status          MemberStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  program           Program                        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  tier              Tier?                          @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  wallet            Wallet?
+  vouchers          MemberVoucher[]
+  events            EventReceipt[]
+  segments          MemberSegment[]
+  gameEntitlements  GamificationEntitlement[]
+  qualifications    GamificationQualification[]
+  campaignAudiences GamificationCampaignAudience[]
+
+  @@unique([programId, id])
+  @@unique([programId, email])
+  @@unique([programId, externalId])
+  @@index([programId, status, createdAt])
+}
+
+model Wallet {
+  id               String   @id @default(uuid())
+  programId        String
+  memberId         String   @unique
+  availableBalance Int      @default(0)
+  pendingBalance   Int      @default(0)
+  lifetimeEarned   Int      @default(0)
+  lifetimeSpent    Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  member        Member        @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+  ledgerEntries LedgerEntry[]
+
+  @@unique([programId, memberId])
+  @@unique([programId, id])
+  @@index([programId, updatedAt])
+}
+
+model EventReceipt {
+  id            String   @id @default(uuid())
+  programId     String
+  memberId      String
+  sourceClient  String
+  referenceId   String
+  eventType     String
+  occurredAt    DateTime
+  amount        Decimal  @db.Decimal(18, 4)
+  currency      String   @db.VarChar(3)
+  attributes    Json?
+  canonicalHash String
+  rateSnapshot  Decimal  @db.Decimal(14, 6)
+  pointsAwarded Int      @default(0)
+  result        Json?
+  createdAt     DateTime @default(now())
+
+  program          Program                     @relation(fields: [programId], references: [id], onDelete: Restrict)
+  member           Member                      @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+  ledgerEntries    LedgerEntry[]
+  qualifications   GamificationQualification[]
+  gameEntitlements GamificationEntitlement[]
+
+  @@unique([programId, sourceClient, referenceId])
+  @@unique([programId, id])
+  @@index([programId, memberId, occurredAt])
+}
+
+model LedgerEntry {
+  id              String          @id @default(uuid())
+  programId       String
+  walletId        String
+  eventId         String?
+  type            LedgerEntryType
+  direction       LedgerDirection
+  amount          Int
+  remainingAmount Int             @default(0)
+  expiresAt       DateTime?
+  sourceOperation String?
+  actorSubject    String?
+  reason          String?
+  metadata        Json?
+  createdAt       DateTime        @default(now())
+
+  wallet                    Wallet                   @relation(fields: [programId, walletId], references: [programId, id], onDelete: Restrict)
+  event                     EventReceipt?            @relation(fields: [programId, eventId], references: [programId, id], onDelete: Restrict)
+  gamificationEntitlement   GamificationEntitlement? @relation(fields: [programId, gamificationEntitlementId], references: [programId, id], onDelete: Restrict)
+  allocations               BurnAllocation[]         @relation("EarnAllocation")
+  debits                    BurnAllocation[]         @relation("DebitAllocation")
+  gamificationEntitlementId String?
+
+  @@unique([programId, id])
+  @@unique([programId, sourceOperation])
+  @@index([programId, walletId, createdAt, id])
+  @@index([programId, walletId, type, expiresAt])
+  @@index([programId, gamificationEntitlementId])
+}
+
+model BurnAllocation {
+  id             String   @id @default(uuid())
+  programId      String
+  debitEntryId   String
+  earningEntryId String
+  amount         Int
+  createdAt      DateTime @default(now())
+
+  debitEntry   LedgerEntry @relation("DebitAllocation", fields: [programId, debitEntryId], references: [programId, id], onDelete: Restrict)
+  earningEntry LedgerEntry @relation("EarnAllocation", fields: [programId, earningEntryId], references: [programId, id], onDelete: Restrict)
+
+  @@unique([programId, id])
+  @@index([programId, earningEntryId])
+  @@index([programId, debitEntryId])
+}
+
+model Campaign {
+  id             String             @id @default(uuid())
+  programId      String
+  name           String
+  triggerEvent   String
+  conditionsJson Json
+  rewardType     CampaignRewardType
+  rewardValue    Decimal            @db.Decimal(14, 4)
+  maxAwardPoints Int?
+  priority       Int                @default(0)
+  stackable      Boolean            @default(true)
+  activeFrom     DateTime           @default(now())
+  activeTo       DateTime?
+  isActive       Boolean            @default(true)
+  version        Int                @default(1)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@unique([programId, id])
+  @@index([programId, triggerEvent, isActive, activeFrom, activeTo])
+}
+
+model Reward {
+  id                String    @id @default(uuid())
+  programId         String
+  title             String
+  description       String?
+  pointsCost        Int
+  stockCount        Int?
+  voucherCodePrefix String    @default("RWD")
+  isActive          Boolean   @default(true)
+  activeFrom        DateTime  @default(now())
+  activeTo          DateTime?
+  voucherExpiryDays Int?
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  program  Program         @relation(fields: [programId], references: [id], onDelete: Restrict)
+  vouchers MemberVoucher[]
+
+  @@unique([programId, id])
+  @@index([programId, isActive, activeFrom, activeTo])
+}
+
+model MemberVoucher {
+  id         String        @id @default(uuid())
+  programId  String
+  memberId   String
+  rewardId   String
+  code       String        @unique
+  status     VoucherStatus @default(ISSUED)
+  issuedAt   DateTime      @default(now())
+  redeemedAt DateTime?
+  expiresAt  DateTime?
+
+  member Member @relation(fields: [programId, memberId], references: [programId, id], onDelete: Restrict)
+  reward Reward @relation(fields: [programId, rewardId], references: [programId, id], onDelete: Restrict)
+
+  @@unique([programId, id])
+  @@index([programId, memberId, status])
+}
+
+model IdempotencyRecord {
+  id             String           @id @default(uuid())
+  programId      String
+  principalId    String
+  operation      String
+  key            String
+  requestHash    String
+  state          IdempotencyState @default(PROCESSING)
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime         @default(now())
+  completedAt    DateTime?
+  expiresAt      DateTime
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@unique([programId, principalId, operation, key])
+  @@index([expiresAt])
+}
+
+model OutboxMessage {
+  id          String       @id @default(uuid())
+  programId   String
+  topic       String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now())
+  publishedAt DateTime?
+  lastError   String?
+  createdAt   DateTime     @default(now())
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([status, availableAt])
+}
+
+model InboxMessage {
+  id          String   @id @default(uuid())
+  programId   String
+  messageId   String   @unique
+  topic       String
+  processedAt DateTime @default(now())
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId, processedAt])
+}
+
+model AuditRecord {
+  id           String   @id @default(uuid())
+  programId    String
+  actorSubject String
+  action       String
+  targetType   String
+  targetId     String
+  reason       String?
+  requestId    String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId, createdAt])
+  @@index([programId, targetType, targetId])
+}

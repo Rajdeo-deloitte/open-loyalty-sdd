@@ -1,0 +1,287 @@
+{
+  "realm": "open-loyalty-demo",
+  "enabled": true,
+  "displayName": "OpenLoyalty Local Demo",
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      { "name": "platform-operator" },
+      { "name": "program-admin" },
+      { "name": "member" },
+      { "name": "integration" },
+      { "name": "merchant" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "loyalty-web",
+      "name": "OpenLoyalty Local Web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "local-demo-web-secret-only",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["profile", "email"],
+      "redirectUris": ["http://localhost:3000/api/auth/callback/keycloak"],
+      "webOrigins": ["http://localhost:3000"],
+      "protocolMappers": [
+        {
+          "name": "program-id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "program_id",
+            "claim.name": "program_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "loyalty-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "loyalty-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "user-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "id",
+            "claim.name": "sub",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "loyalty-demo-cli",
+      "name": "OpenLoyalty Local Demo CLI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": ["profile", "email"],
+      "protocolMappers": [
+        {
+          "name": "program-id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "program_id",
+            "claim.name": "program_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "loyalty-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "loyalty-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "user-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "id",
+            "claim.name": "sub",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "username": "demo-member",
+      "firstName": "Demo",
+      "lastName": "Member",
+      "enabled": true,
+      "email": "member@openloyalty.test",
+      "emailVerified": true,
+      "attributes": { "program_id": ["00000000-0000-4000-8000-000000000001"] },
+      "credentials": [{ "type": "password", "value": "DemoMember-Only-123!", "temporary": false }],
+      "realmRoles": ["member"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "username": "demo-admin",
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "enabled": true,
+      "email": "admin@openloyalty.test",
+      "emailVerified": true,
+      "attributes": { "program_id": ["00000000-0000-4000-8000-000000000001"] },
+      "credentials": [{ "type": "password", "value": "DemoAdmin-Only-123!", "temporary": false }],
+      "realmRoles": ["program-admin"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "username": "demo-integration",
+      "firstName": "Demo",
+      "lastName": "Integration",
+      "enabled": true,
+      "email": "integration@openloyalty.test",
+      "emailVerified": true,
+      "attributes": { "program_id": ["00000000-0000-4000-8000-000000000001"] },
+      "credentials": [{ "type": "password", "value": "DemoIntegration-Only-123!", "temporary": false }],
+      "realmRoles": ["integration"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "username": "demo-merchant",
+      "firstName": "Demo",
+      "lastName": "Merchant",
+      "enabled": true,
+      "email": "merchant@openloyalty.test",
+      "emailVerified": true,
+      "attributes": { "program_id": ["00000000-0000-4000-8000-000000000001"] },
+      "credentials": [{ "type": "password", "value": "DemoMerchant-Only-123!", "temporary": false }],
+      "realmRoles": ["merchant"]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "loyalty-api",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "loyalty-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "loyalty-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "preferred-username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "given-name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "family-name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "email",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "email-verified",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "emailVerified",
+            "claim.name": "email_verified",
+            "jsonType.label": "boolean",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

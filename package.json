@@ -1,0 +1,27 @@
+{
+  "name": "open-loyalty-sdd-starter",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0 <26"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "apps/worker"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names api,web,worker --prefix-colors blue,green,yellow \"npm run dev --workspace @open-loyalty/api\" \"npm run dev --workspace @open-loyalty/web\" \"npm run dev --workspace @open-loyalty/worker\"",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspace @open-loyalty/api",
+    "db:migrate:dev": "npm run db:migrate:dev --workspace @open-loyalty/api",
+    "db:seed:demo": "npm run db:seed:demo --workspace @open-loyalty/api",
+    "demo:flow": "node scripts/demo-flow.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3"
+  }
+}
