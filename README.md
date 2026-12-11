@@ -9,6 +9,7 @@ This repository contains the OpenLoyalty specifications and a **runnable local r
 - [`.specify/plan.md`](.specify/plan.md) — target architecture and implementation constraints.
 - [`.specify/architecture.md`](.specify/architecture.md) — diagram of the current local reference solution and its trust/data flows.
 - [`.specify/gamification-knowledge-base.md`](.specify/gamification-knowledge-base.md) — HelloBPCL gamification glossary, decisions, and external integration dependencies.
+- [`.specify/operational-sop.md`](.specify/operational-sop.md) — current local-demo SOP for campaign setup, member qualification/play, reward vouchers, API operations, and implementation gaps.
 - [`.specify/tasks.md`](.specify/tasks.md) — ordered, testable implementation tasks and completion gates.
 - [`.specify/local-development.md`](.specify/local-development.md) — canonical, ordered macOS startup and end-to-end demo procedure.
 
