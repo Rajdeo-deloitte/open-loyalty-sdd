@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MobileSpinExperience } from './components/spin-experience';
 
 interface CampaignCard {
   id: string;
@@ -56,6 +57,7 @@ interface PlayResult {
 }
 
 const categories = ['ALL', 'LPG', 'LUBES', 'RETAIL', 'EV'];
+const mobileSpinDurationMs = 8_500;
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/backend/${path}`, {
@@ -86,6 +88,24 @@ export function RewardsHub() {
   const [busyId, setBusyId] = useState('');
   const [playKeys, setPlayKeys] = useState<Record<string, string>>({});
   const [result, setResult] = useState<PlayResult | null>(null);
+  const [activeSpin, setActiveSpin] = useState<GameActivity | null>(null);
+  const [spinPhase, setSpinPhase] = useState<'READY' | 'SPINNING' | 'RESULT'>('READY');
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const viewport = window.matchMedia('(max-width: 640px)');
+    const updateViewport = () => setIsMobileViewport(viewport.matches);
+    updateViewport();
+    viewport.addEventListener('change', updateViewport);
+    return () => viewport.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileViewport && activeSpin) {
+      setActiveSpin(null);
+      setSpinPhase('READY');
+    }
+  }, [activeSpin, isMobileViewport]);
 
   const refresh = useCallback(async () => {
     setError('');
@@ -108,10 +128,12 @@ export function RewardsHub() {
     : data.campaigns.filter((campaign) => campaign.businessUnits.includes(category)), [category, data.campaigns]);
   const pending = data.activities.filter((activity) => activity.status === 'PENDING');
 
-  async function play(activity: GameActivity): Promise<void> {
+  async function play(activity: GameActivity, showMobileSpin = false): Promise<void> {
+    const startedAt = Date.now();
     setBusyId(activity.id);
     setError('');
     setNotice('');
+    if (showMobileSpin) setSpinPhase('SPINNING');
     try {
       const key = playKeys[activity.id] ?? crypto.randomUUID();
       if (!playKeys[activity.id]) setPlayKeys((current) => ({ ...current, [activity.id]: key }));
@@ -119,8 +141,15 @@ export function RewardsHub() {
         method: 'POST',
         headers: { 'idempotency-key': key },
       });
+      if (showMobileSpin && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const remainingAnimation = mobileSpinDurationMs - (Date.now() - startedAt);
+        if (remainingAnimation > 0) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, remainingAnimation));
+        }
+      }
       setResult(playResult);
       setNotice('Your result is saved to Rewards History.');
+      if (showMobileSpin) setSpinPhase('RESULT');
       setPlayKeys((current) => {
         const next = { ...current };
         delete next[activity.id];
@@ -129,24 +158,55 @@ export function RewardsHub() {
       await refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to complete this activity. Retry to recover its saved result.');
+      if (showMobileSpin) setSpinPhase('READY');
     } finally {
       setBusyId('');
     }
   }
 
+  function openActivity(activity: GameActivity): void {
+    setResult(null);
+    setNotice('');
+    if (isMobileViewport && activity.mechanic === 'SPIN_WHEEL') {
+      setError('');
+      setActiveSpin(activity);
+      setSpinPhase('READY');
+      return;
+    }
+    void play(activity);
+  }
+
+  function closeMobileSpin(): void {
+    setActiveSpin(null);
+    setSpinPhase('READY');
+    setResult(null);
+    setError('');
+    setNotice('');
+  }
+
   return (
     <section className="rewards-hub" aria-labelledby="rewards-hub-title">
+      {isMobileViewport && activeSpin && (
+        <MobileSpinExperience
+          activity={activeSpin}
+          phase={spinPhase}
+          result={result}
+          error={error}
+          onSpin={() => void play(activeSpin, true)}
+          onBack={closeMobileSpin}
+        />
+      )}
       <div className="hub-heading">
         <div>
           <p className="eyebrow">HELLOBPCL REWARDS</p>
-          <h2 id="rewards-hub-title">Your Rewards Hub</h2>
+          <h2 id="rewards-hub-title" tabIndex={-1}>Your Rewards Hub</h2>
           <p>Campaigns picked for you. Qualify through eligible activities, then play now or come back before your deadline.</p>
         </div>
         <button type="button" className="button-secondary" onClick={() => void refresh()}>Refresh</button>
       </div>
 
-      {error && <p className="hub-message error" role="alert">{error}</p>}
-      {notice && <p className="hub-message notice" role="status">{notice}</p>}
+      {error && !activeSpin && <p className="hub-message error" role="alert">{error}</p>}
+      {notice && !activeSpin && <p className="hub-message notice" role="status">{notice}</p>}
 
       {pending.length > 0 && (
         <section className="hub-pending" aria-labelledby="pending-title">
@@ -175,7 +235,7 @@ export function RewardsHub() {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => void play(activity)}
+                      onClick={() => openActivity(activity)}
                       aria-label={`${activity.mechanic === 'SPIN_WHEEL' ? 'Spin' : 'Reveal'} ${activity.campaignName}`}
                     >
                       {isBusy ? 'Revealing your result…' : activity.mechanic === 'SPIN_WHEEL' ? 'Spin now' : 'Reveal card'}
@@ -188,7 +248,7 @@ export function RewardsHub() {
         </section>
       )}
 
-      {result && (
+      {result && !activeSpin && (
         <section className="outcome-panel" aria-live="polite">
           <div className="outcome-icon" aria-hidden="true">{result.outcome.type === 'POINTS' ? '★' : '✦'}</div>
           <div>
